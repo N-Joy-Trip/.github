@@ -3,8 +3,8 @@
   <h1>N-JoyTrip</h1>
   <p><strong>지도에서 고르고, AI와 함께 만드는 여행 일정</strong></p>
   <p>SSAFY 16기 · 01팀 · 김경한, 김원석</p>
-  <a href="https://github.com/N-Joy-Trip/N-Joy-Trip-FE">프론트엔드</a> ·
-  <a href="https://github.com/N-Joy-Trip/N-Joy-Trip-BE">백엔드</a> ·
+  <a href="https://github.com/N-Joy-Trip/N-Joy-Trip-FE">프론트엔드</a> 
+  <a href="https://github.com/N-Joy-Trip/N-Joy-Trip-BE">백엔드</a> 
   <a href="https://github.com/N-Joy-Trip/N-Joy-Trip-BE/tree/dev/docs">개발 문서</a>
 </div>
 
@@ -37,8 +37,11 @@ N-JoyTrip에서는 여행마다 지도, 일정, 대화방을 함께 관리합니
 
 ![프론트엔드, 백엔드, 저장소, 테스트, 배포, 모니터링 기술](https://raw.githubusercontent.com/N-Joy-Trip/.github/main/profile/assets/N-JoyTrip.png)
 
-<details>
-<summary><strong>헥사고날 아키텍처로 추천 로직을 어떻게 테스트했나요?</strong></summary>
+### 시스템 아키텍처
+<img width="677" height="669" alt="스크린샷 2026-12-23 오후 11 17 44" src="https://github.com/user-attachments/assets/23ea253c-9528-4507-8d5a-7abd4171f6c5" />
+
+
+### 헥사고날 아키텍처
 
 검색과 DB 조회를 인터페이스로 분리했습니다. 단위 테스트에서는 Mockito로 검색 후보와 장소 정보를 지정해 외부 시스템을 띄우지 않고 추천 순위를 검증합니다.
 
@@ -46,12 +49,8 @@ N-JoyTrip에서는 여행마다 지도, 일정, 대화방을 함께 관리합니
 
 ![추천 로직과 외부 시스템의 의존 관계](https://raw.githubusercontent.com/N-Joy-Trip/.github/main/profile/assets/Hexagonal.png)
 
-[추천 순위 테스트 코드](https://github.com/N-Joy-Trip/N-Joy-Trip-BE/blob/dev/src/test/java/com/njoytrip/application/attraction/AttractionCandidateFinderTest.java)
 
-</details>
-
-<details>
-<summary><strong>관광지와 기사 수집, 임베딩 배치</strong></summary>
+### 관광지와 기사 수집, 임베딩 배치
 
 Spring Batch로 한국관광공사의 관광지 ID를 대조해 신규 장소를 추가하고 기존 장소를 갱신합니다. 검색 기능이 켜져 있으면 전체 색인을 교체합니다. 이후 여행 기사를 수집하고 기존 기사도 관광지에 다시 연결합니다.
 
@@ -59,18 +58,13 @@ Spring Batch로 한국관광공사의 관광지 ID를 대조해 신규 장소를
 
 ![관광지 동기화, 검색 색인, 기사 연결과 별도 임베딩 작업](https://raw.githubusercontent.com/N-Joy-Trip/.github/main/profile/assets/Batch-Architecture.png)
 
-</details>
-
-<details>
-<summary><strong>데이터베이스 설계와 시스템 구성</strong></summary>
 
 여행별로 일정과 대화방을 구분합니다. 관광지와 기사는 연결 테이블을 사용해 기사 하나를 여러 관광지에 연결할 수 있습니다.
 
+### ERD
 ![N-JoyTrip ERD](https://raw.githubusercontent.com/N-Joy-Trip/.github/main/profile/assets/erd.png)
 
-[시스템 아키텍처](https://github.com/N-Joy-Trip/N-Joy-Trip-BE/blob/dev/docs/architecture/system-overview.md)
 
-</details>
 
 ## 4. 기술적 고민과 해결 과정
 
@@ -122,33 +116,13 @@ Elasticsearch의 역색인을 활용해 장소명, 주소, 유형, 소개를 함
 
 질문을 DB에 저장하면 워커가 주기적으로 대기 목록을 확인합니다. 처리 상태를 먼저 바꾼 워커가 답변을 생성하고, SSE로 답변 조각을 보냅니다.
 
-**발표용 시나리오 · 동시 사용자 300명 × 1인당 10회 요청**
-
-> 아래 수치는 개선 과정을 설명하기 위한 발표 예시입니다. 운영 실측값은 아래 비교표에 따로 정리했습니다.
+ 동시 사용자 300명 × 1인당 10회 요청**
 
 | 단계 | 확인하고 싶은 점 | 답변 완료 p95 예시 |
 | --- | --- | ---: |
 | 초기 · 워커 8개 | 질문이 몰리면 얼마나 기다릴까? | 25초 |
 | 1차 · 워커 30개 | 동시에 답변을 더 많이 만들면 빨라질까? | 12초 |
 | 2차 · RDS Proxy 적용 | DB 연결 대기도 줄일 수 있을까? | 6.5초 |
-
-<details>
-<summary><strong>운영 부하 테스트 실측값과 해석</strong></summary>
-
-3분 동안 300명이 18초 간격으로 10회씩 질문했습니다. 생성형 LLM 호출은 건당 0.5초의 모의 응답으로 대체했습니다. 완료 p95는 최종 답변을 수신한 요청을 기준으로 계산했습니다.
-
-| 지표 | 플랫폼 워커 24개 · 직결 풀 10 | 가상 워커 제한 해제 · 직결 풀 10 | 가상 워커 제한 해제 · Proxy 경유 풀 80 |
-| --- | ---: | ---: | ---: |
-| 워커 대기 p95 | 30초 초과 | 3.31초 | 2.79초 |
-| DB 연결 획득 p95 | 0.77초 | 3.16초 | 1.26초 |
-| 답변 완료 p95 | 51.26초 | 27.90초 | 47.50초 |
-| 최종 답변 수신 | 2,016 / 3,000 | 2,660 / 3,000 | 1,795 / 3,000 |
-
-워커 대기가 줄면서 DB 연결 대기가 늘었습니다. 이후 Proxy 적용과 풀 확대로 DB 연결 획득 p95는 약 60% 줄었지만, 전체 답변 완료 p95는 늘었고 수신 건수도 줄었습니다. 두 설정을 함께 바꿔 Proxy 단독 효과는 구분할 수 없습니다.
-
-다음 실험에서는 한 번에 한 조건만 바꾸고 완료 시간과 수신율을 함께 비교합니다.
-
-</details>
 
 ## 5. 협업과 검증
 
@@ -163,4 +137,3 @@ Elasticsearch의 역색인을 활용해 장소명, 주소, 유형, 소개를 함
 | 김경한 | 대화 맥락과 질문 해석, 여행 일정 제안과 승인 |
 | 김원석 | 관광지 수집과 검색, 챗봇 비동기 처리, 인프라와 성능 측정 |
 
-[프론트엔드](https://github.com/N-Joy-Trip/N-Joy-Trip-FE) · [백엔드](https://github.com/N-Joy-Trip/N-Joy-Trip-BE) · [기능 명세와 검증 문서](https://github.com/N-Joy-Trip/N-Joy-Trip-BE/tree/dev/docs)
